@@ -24,7 +24,7 @@ jobs:
         if: github.ref_name == 'v0.2.0'
         run: |
           cd dist
-          echo "39c68c0dcfb9439cc3516506b0a4370554cc63e08a89ea4e0b1a1b362b9f27b1  dev.koda.security-0.2.0.kodaplugin" | sha256sum --check
+          echo "656737365ba8380d6ce713782b305aaaabbdeec10c77f47e0c73d70be0c0c87d  dev.koda.security-0.2.0.kodaplugin" | sha256sum --check
       - uses: softprops/action-gh-release@v2
         with:
           files: |

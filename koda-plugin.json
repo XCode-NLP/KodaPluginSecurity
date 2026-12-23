@@ -30,6 +30,7 @@
     "workspaces": [
       {
         "id": "scan",
+        "icon": "shield-check",
         "title": {
           "ru": "Проверка безопасности",
           "en": "Security check"
@@ -40,6 +41,7 @@
     "chatPanes": [
       {
         "id": "fix",
+        "icon": "wrench",
         "showInToolbar": false,
         "title": {
           "ru": "Проверка безопасности",
