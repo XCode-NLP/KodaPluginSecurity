@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../ui/koda.css" />
+    <link rel="stylesheet" href="../ui/style.css" />
+  </head>
+  <body>
+    <div id="app" class="page"></div>
+    <script>
+      // Fake bridge for a visual check of the plugin UI outside Koda.
+      const q = new URLSearchParams(location.search);
+      // &w=280: the width of the Koda sidebar (headless Chrome will not shrink the window that far).
+      if (q.get("w")) document.getElementById("app").style.width = `${q.get("w")}px`;
+      const view = q.get("view") || "scan";
+      const subs = [];
+      const emit = (e, d) => subs.forEach((f) => f(e, d));
+      const steps = [
+        { id: "profile", label: "Смотрим, из чего состоит проект" },
+        { id: "secrets", label: "Ищем ключи и пароли в коде" },
+        { id: "deps", label: "Проверяем библиотеки и настройки" },
+        { id: "ai", label: "Агенты ищут уязвимости" },
+        { id: "report", label: "Собираем отчёт" },
+      ];
+      const f = (o) => ({
+        status: "open", verdict: "rule", source: "rule", category: "secret_exposure", locations: [{ file: o.where, startLine: 4, endLine: 4 }],
+        evidence: { excerpt: "4  export const supabase = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_SERVICE_KEY);", trace: [] },
+        dev: { summary: "Переменная NEXT_PUBLIC_SUPABASE_SERVICE_KEY встраивается в код страницы.", references: [], fixGuide: "", cwe: "CWE-798" },
+        ...o, human: { where: o.where, manualSteps: [], ...o.human },
+      });
+      const scan = {
+        id: "s1", projectName: "my-shop", projectPath: "/p/my-shop", mode: q.get("mode") || "full", status: q.get("status") || "done", percent: 100,
+        stages: [{ id: "ai", status: "done" }], counts: { critical: 2, minor: 4, passed: 5, dismissed: 1 },
+        findings: [
+          f({ id: "a", ruleId: "supabase-service-key", severity: "critical", impact: "data_leak", where: "lib/supabase.ts", status: q.get("fstatus") || "open",
+            human: { title: "Ключ с полным доступом к базе записан в коде", risk: "Ключ с полным доступом к Supabase попал в код сайта. Любой посетитель может найти его в браузере и прочитать, изменить или удалить все данные.", aiWillDo: "ИИ перенесёт ключ на сервер, а в браузере оставит только публичный.", manualSteps: [{ id: "s0", text: "Я заменил ключ в Supabase", done: false }] } }),
+          f({ id: "b", ruleId: null, source: "ai", verdict: "confirmed", severity: "critical", impact: "data_leak", where: "таблица orders",
+            human: { title: "Любой пользователь видит чужие заказы", risk: "У таблицы заказов нет правил доступа. Достаточно войти в любой аккаунт, чтобы получить адреса и телефоны всех покупателей.", aiWillDo: "Включит правила доступа: каждый будет видеть только свои заказы." } }),
+          f({ id: "c", severity: "minor", source: "ai", where: "app/login/page.tsx", verdict: "uncertain", human: { title: "Пароль можно подбирать бесконечно", risk: "На странице входа нет лимита попыток", aiWillDo: "Добавит ограничение попыток." } }),
+          f({ id: "d", severity: "minor", where: "app/api/*", human: { title: "Ошибки показывают лишние детали", risk: "Посетитель видит внутренние сообщения базы" } }),
+          f({ id: "e", severity: "minor", where: "app/profile", human: { title: "Аватаром можно загрузить любой файл", risk: "Нет проверки, что это картинка" } }),
+          f({ id: "g", severity: "minor", where: "next.config.js", human: { title: "Сайт можно встроить в чужую страницу", risk: "Не хватает заголовков защиты" } }),
+          f({ id: "h", severity: "minor", where: "src/old.ts", status: "dismissed", dismissed: { reason: "Это тестовые данные" }, human: { title: "Похоже, в коде записан пароль или ключ" } }),
+        ],
+        passed: ["212 библиотек без известных уязвимостей", "Пароли пользователей хранит Supabase Auth", "Файлы .env не попадают в git", "Режим отладки выключен", "Заказы и оплата: ИИ не нашёл проблем"].map((t, i) => ({ id: String(i), text: t })),
+        notChecked: [{ id: "x", text: "Не проверили bun.lockb", reason: "двоичный формат, нужен bun.lock" }],
+        coverage: { filesListed: 1051, filesScanned: 1045, truncated: false, skipped: [], codeFiles: 1820, codeRead: q.get("allread") ? 1820 : 1790 },
+      };
+      let pct = Number(q.get("pct") || 64);
+      const tiles = () => Array.from({ length: 196 }, (_, i) => { const c = i % 28, r = Math.floor(i / 28), k = c + r * 1.6; if ([30, 151].includes(i)) return "c"; if ([61, 96, 118].includes(i)) return "m"; return k < pct / 4 ? "d" : k < pct / 4 + 3 ? "s" : "w"; }).join("");
+      const progress = () => ({ scanId: "s1", projectName: "my-shop", mode: "full", percent: pct, stepText: steps[3].label, tiles: tiles(),
+        steps: steps.map((s, i) => ({ ...s, status: q.get("ai") === "wait" ? (i < 1 ? "done" : i === 1 ? "running" : "wait") : i < 3 ? "done" : i === 3 ? "running" : "wait" })), counts: { critical: 2, minor: 3 },
+        ai: {
+          phase: q.get("ai") === "map" ? "map" : "audit",
+          lanes: q.get("ai") === "wait"
+            ? [null, null, null]
+            : q.get("ai") === "map"
+            ? [{ role: "Картограф", task: "Составляет карту проверки: где данные, как работает вход", action: "Читает middleware.ts", kind: "read" }, null, null]
+            : [
+                { role: "Аудитор", task: "Проверяет область «Заказы и оплата»", action: "Читает app/api/orders/route.ts", kind: "read" },
+                { role: "Аудитор", task: "Проверяет область «Профиль и аватар, загрузка файлов и настройки уведомлений»", action: "Ищет «upload» в app/profile", kind: "search" },
+                q.get("ai") === "two" ? null : { role: "Проверяющий", task: "Перепроверяет: Любой пользователь видит чужие заказы", action: "Обдумывает, что проверить дальше", kind: "think" },
+              ],
+          feed: q.get("ai") === "wait" ? [] : [
+            { role: "Картограф", text: "Читает supabase/migrations/001_init.sql", kind: "read" },
+            { role: "Картограф", text: "Читает middleware.ts", kind: "read" },
+            { role: "Аудитор", text: "Ищет «supabase.from(\"orders\")»", kind: "search" },
+            { role: "Аудитор", text: "Читает app/api/orders/route.ts", kind: "read" },
+          ],
+          filesRead: q.get("ai") === "wait" ? 0 : 128,
+          searches: q.get("ai") === "wait" ? 0 : 14,
+        } });
+      let history = [
+          { scanId: "s0", projectName: "my-shop", status: "running", mode: "full", startedAt: Date.now(), finishedAt: null, counts: { critical: 0, minor: 0 } },
+          { scanId: "s1", projectName: "my-shop", status: "done", mode: "full", finishedAt: Date.now() - 3600000, counts: { critical: 2, minor: 4 } },
+          { scanId: "s3", projectName: "koda-desktop-with-a-very-long-project-name", status: "interrupted", mode: "full", startedAt: Date.now() - 5400000, finishedAt: null, counts: { critical: 0, minor: 0 } },
+          { scanId: "s4", projectName: "koda-desktop", status: "done", mode: "standard", finishedAt: Date.now() - 7200000, counts: { critical: 0, minor: 9 } },
+          { scanId: "s2", projectName: "tg-bot", status: "done", mode: "full", finishedAt: Date.now() - 86400000, counts: { critical: 0, minor: 0 } },
+          { scanId: "s5", projectName: "landing", status: "cancelled", mode: "quick", finishedAt: Date.now() - 4 * 86400000, counts: { critical: 1, minor: 0 } },
+      ];
+      // &many=1: enough projects for the picker search; &one=1: a single project; &addAfter=1: Koda adds a project after a second.
+      let projects = q.get("one")
+        ? [{ path: "/Users/me/Projects/my-shop", name: "my-shop" }]
+        : [{ path: "/Users/me/Projects/my-shop", name: "my-shop" }, { path: "/Users/me/Projects/bot", name: "tg-bot" }];
+      if (q.get("many"))
+        projects = projects.concat(["landing", "crm", "admin-panel", "koda-desktop", "api"].map((n) => ({ path: `/Users/me/Projects/${n}`, name: n })));
+      const lastOf = (path) =>
+        ({ "/Users/me/Projects/my-shop": { status: "done", finishedAt: Date.now() - 86400000, counts: { critical: 2, minor: 1 } },
+           "/Users/me/Projects/bot": { status: "done", finishedAt: Date.now() - 3 * 86400000, counts: { critical: 0, minor: 0 } },
+           "/Users/me/Projects/crm": { status: "interrupted", startedAt: Date.now() - 5400000, finishedAt: null, counts: { critical: 0, minor: 0 } },
+           "/Users/me/Projects/landing": { status: "done", finishedAt: Date.now() - 7 * 86400000, counts: { critical: 0, minor: 3 } } })[path] || null;
+      const handlers = {
+        projects: () => projects.map((x) => ({ ...x, last: lastOf(x.path) })),
+        state: () => ({ projects, projectPath: projects[0].path, mode: q.get("startmode") || "standard", running: view === "scan" && q.get("screen") === "scan" ? "s1" : null, open: q.get("screen") === "results" ? "s1" : null, current: "s1", steps }),
+        "project.info": (p) => ({ empty: !!(q.get("empty") && p.projectPath.endsWith("koda-desktop-a1b2")), profile: { label: "Next.js и Supabase" }, truncated: false, estimate: q.get("big") ? { areas: 46, codeFiles: 1820, minutes: 49, standard: { areas: 12, minutes: 15 } } : { areas: 4, codeFiles: 120, minutes: 7, standard: { areas: 4, minutes: 7 } }, last: q.get("last") ? { scanId: "s1", finishedAt: Date.now() - 86400000, counts: { critical: 2 } } : null }),
+        "ai.available": () => (q.get("noai") ? { ok: false, reason: "Нужен вход в аккаунт Koda" } : { ok: true, currentModelId: "sonnet", models: [{ modelId: "sonnet", name: "Claude Sonnet 5.5" }, { modelId: "opus", name: "Claude Opus 5.5" }, { modelId: "haiku", name: "Claude Haiku 5.5" }] }),
+        "scan.get": (p) =>
+          p && p.scanId === "s2"
+            ? { ...scan, id: "s2", projectName: "tg-bot", counts: { critical: 0, minor: 1, passed: 2, dismissed: 0 }, findings: scan.findings.filter((f) => f.id === "c") }
+            : q.get("screen") === "scan" ? { ...scan, status: "running", percent: pct } : scan,
+        "history.list": () => history,
+        "history.delete": (p) => { history = history.filter((x) => x.scanId !== p.scanId); emit("history.changed"); return null; },
+        "fix.state": () => ({ scan: { id: "s1", projectName: "my-shop", counts: { critical: 1, minor: 4 } }, critical: [{ id: "a", status: "needs_you" }, { id: "b", status: "open" }],
+          current: { ...scan.findings[0], status: "needs_you" }, next: scan.findings[1], minorOpen: 4 }),
+      };
+      window.kodaPlugin = {
+        info: async () => ({ pluginId: "dev.koda.security", viewId: view, language: "ru", theme: q.get("theme") || "dark", sessionId: view === "fix" ? "chat-a" : null }),
+        // &slow=1 delays the project profile and the model list, like a slow agent catalog.
+        call: async (m, p) => {
+          if (q.get("slow") && (m === "project.info" || m === "ai.available")) await new Promise((r) => setTimeout(r, 4000));
+          return handlers[m] ? handlers[m](p) : null;
+        },
+        subscribe: (fn) => (subs.push(fn), () => {}),
+      };
+      if (q.get("screen") === "scan") setTimeout(() => emit("scan.progress", progress()), 300);
+      // &openAfter=<scanId>: the sidebar asks the workspace to open a report.
+      if (q.get("addAfter"))
+        setTimeout(() => {
+          projects = [{ path: "/var/folders/T/koda-desktop-a1b2", name: "Новый проект 30 ноября" }, ...projects];
+          emit("projects", projects);
+        }, 1000);
+            if (q.get("openAfter")) setTimeout(() => emit("ui.open", { scanId: q.get("openAfter") }), 500);
+    </script>
+    <script src="../ui/app.js"></script>
+  </body>
+</html>

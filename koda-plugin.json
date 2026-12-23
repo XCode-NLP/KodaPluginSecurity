@@ -1,0 +1,108 @@
+{
+  "id": "dev.koda.security",
+  "name": {
+    "ru": "Проверка безопасности",
+    "en": "Security check"
+  },
+  "version": "0.2.0",
+  "publisher": "Koda",
+  "description": {
+    "ru": "Ищет в проекте забытые ключи, уязвимые библиотеки и места, где можно добраться до чужих данных. Объясняет найденное простыми словами и помогает исправить с ИИ.",
+    "en": "Finds leaked keys, vulnerable libraries and weak spots in data access. Explains each problem in plain words and helps fix it with AI."
+  },
+  "icon": "icon.svg",
+  "main": "bundle/main.js",
+  "ui": "ui/index.html",
+  "engines": {
+    "sdk": "1",
+    "koda": ">=2.4.0"
+  },
+  "permissions": [
+    "project.read",
+    "agent.run",
+    "agent.tools",
+    "chat.composer",
+    "chat.context",
+    "notifications",
+    "network:api.osv.dev"
+  ],
+  "contributes": {
+    "workspaces": [
+      {
+        "id": "scan",
+        "title": {
+          "ru": "Проверка безопасности",
+          "en": "Security check"
+        },
+        "sidebar": true
+      }
+    ],
+    "chatPanes": [
+      {
+        "id": "fix",
+        "showInToolbar": false,
+        "title": {
+          "ru": "Проверка безопасности",
+          "en": "Security check"
+        }
+      }
+    ],
+    "agentTools": [
+      {
+        "name": "security_finding",
+        "description": "Details of a finding from the Security check plugin for this chat's project. Without findingId returns the list of unfixed findings of the latest check. Secret values are masked. Never print secret values in chat.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "findingId": { "type": "string" }
+          },
+          "required": []
+        },
+        "readOnly": true
+      },
+      {
+        "name": "security_recheck",
+        "description": "Rechecks one finding of the Security check plugin after you edited the files. Call it after every fix. Returns fixed, not_fixed with a reason, or cannot_check.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "findingId": { "type": "string" }
+          },
+          "required": ["findingId"]
+        },
+        "readOnly": true
+      }
+    ],
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "checkLibraries": {
+            "type": "boolean",
+            "default": true,
+            "title": { "ru": "Проверять библиотеки по базе OSV", "en": "Check libraries in OSV" },
+            "description": {
+              "ru": "В api.osv.dev отправляются только названия и версии библиотек, код остаётся у вас.",
+              "en": "Only library names and versions are sent to api.osv.dev. Your code stays on your machine."
+            }
+          },
+          "aiWorkers": {
+            "type": "integer",
+            "enum": [1, 2, 3, 4, 5, 6],
+            "default": 4,
+            "title": { "ru": "Сколько ИИ-агентов работают одновременно", "en": "AI agents working in parallel" }
+          },
+          "draftModel": {
+            "type": "string",
+            "default": "",
+            "title": { "ru": "Быстрая модель для карты и описаний", "en": "Fast model for the map and the texts" },
+            "description": {
+              "ru": "Название или id модели из списка Koda. Карта проекта и понятные описания не требуют глубокого анализа, а быстрая модель сэкономит время и токены. Пусто: та же модель, что выбрана для проверки.",
+              "en": "Model name or id from the Koda list. The project map and the plain-language texts need no deep analysis, so a fast model saves time and tokens. Empty: the model chosen for the check."
+            }
+          }
+        }
+      }
+    }
+  }
+}

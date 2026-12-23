@@ -1,0 +1,33 @@
+# На тег v1.2.3 собирает .kodaplugin и прикладывает его к GitHub Release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.2
+      - run: npm ci
+      - name: Версия в теге совпадает с манифестом
+        run: |
+          test "v$(node -p "require('./koda-plugin.json').version")" = "$GITHUB_REF_NAME"
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run pack
+      - name: Проверить закреплённый в Desktop первый релиз
+        if: github.ref_name == 'v0.2.0'
+        run: |
+          cd dist
+          echo "39c68c0dcfb9439cc3516506b0a4370554cc63e08a89ea4e0b1a1b362b9f27b1  dev.koda.security-0.2.0.kodaplugin" | sha256sum --check
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.kodaplugin
+            dist/SHA256SUMS
+            dist/dev.koda.security.json
